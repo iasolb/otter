@@ -38,7 +38,7 @@ def test_the_documented_example_runs_end_to_end():
     result = sim.run()
 
     assert result.n_iterations == 500
-    assert result.mean is not None          # run() summarises, as documented
+    assert result.mean is not None  # run() summarises, as documented
     assert result.ci_lower <= result.median <= result.ci_upper
 
     tornado = sim.sensitivity.tornado()
@@ -106,9 +106,7 @@ def test_scenario_overrides_merge_into_existing_params():
     """Scenario's docstring says an override can change a mean without
     restating the standard deviation."""
     sim = _sim()
-    results = sim.compare_scenarios(
-        [Scenario("higher_price", {"price": {"mean": 20}})]
-    )
+    results = sim.compare_scenarios([Scenario("higher_price", {"price": {"mean": 20}})])
     assert set(results) == {"baseline", "higher_price"}
     assert results["higher_price"].mean > results["baseline"].mean
 

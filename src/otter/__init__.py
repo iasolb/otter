@@ -13,6 +13,7 @@ from .experiment import (
     sample_size_for_mean,
     sample_size_for_proportion,
 )
+from .plotter import SimulationPlotter
 from .pond import ModelSpec, Pond, PondLoadFailedError
 from .simulation import (
     ConvergenceDiagnostics,
@@ -40,7 +41,6 @@ from .transforms import (
     winsorize,
     z_score,
 )
-from .plotter import SimulationPlotter
 
 __all__ = [
     "ConvergenceDiagnostics",

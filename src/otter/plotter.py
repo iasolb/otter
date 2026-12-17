@@ -32,12 +32,11 @@ Usage:
 
 import numpy as np
 import pandas as pd
-from typing import Optional
-from .simulation import ConvergenceDiagnostics
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from scipy.stats import gaussian_kde
 
+from .simulation import ConvergenceDiagnostics
 
 # ═══════════════════════════════════════════════════════════════════════════
 # SHARED CONFIGURATION
@@ -479,8 +478,9 @@ class SimulationPlotter:
             horizontal_spacing=0.08,
         )
 
-        for col_idx, (df_tornado, label) in enumerate(
-            zip(tornado_data_list, labels), 1
+        for col_idx, (df_tornado, label) in enumerate(  # noqa: B007
+            zip(tornado_data_list, labels),  # noqa: B905
+            1,  # noqa: B905
         ):
             df = df_tornado.sort_values("swing", ascending=True)
             mid = ((df["low_outcome"].values + df["high_outcome"].values) / 2).mean()

@@ -6,16 +6,15 @@ axis labels, layout). The test breaks if an upstream column is renamed or a
 plotly API shifts, but not if styling changes.
 """
 
-import pytest
 import plotly.graph_objects as go
+import pytest
 
+from otter.plotter import SimulationPlotter
 from otter.simulation import (
     DistributionSpec,
     Scenario,
     Simulation,
 )
-from otter.plotter import SimulationPlotter
-
 
 # ── Shared fixture ─────────────────────────────────────────────────────────
 
@@ -25,7 +24,9 @@ def sim():
     s = Simulation(
         variables=[
             DistributionSpec("price", "normal", {"mean": 10, "std": 2}),
-            DistributionSpec("units", "triangular", {"left": 80, "mode": 100, "right": 150}),
+            DistributionSpec(
+                "units", "triangular", {"left": 80, "mode": 100, "right": 150}
+            ),
         ],
         model=lambda row: row["price"] * row["units"],
         seed=42,
@@ -133,6 +134,7 @@ def test_histogram_single_iteration():
 def test_convergence_plot_single_value():
     """Running statistics on a single value should return a figure or raise."""
     import numpy as np
+
     values = np.array([42.0])
     try:
         fig = SimulationPlotter.convergence_plot(values)

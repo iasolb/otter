@@ -89,7 +89,9 @@ class TestCreatePoolWhere:
         # tomllib is stdlib only from 3.11; on 3.10 assert against the text.
         from pathlib import Path
 
-        text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+        text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
+            encoding="utf-8"
+        )
         if sys.version_info >= (3, 11):
             import tomllib
 

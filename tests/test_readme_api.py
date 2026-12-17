@@ -46,6 +46,6 @@ def test_every_plotter_method_the_readme_calls_exists():
 
 
 def test_the_readme_never_describes_plots_as_matplotlib():
-    assert "sim.plot." not in DOCUMENTATION         # a call through the missing attribute
+    assert "sim.plot." not in DOCUMENTATION  # a call through the missing attribute
     assert ".savefig(" not in DOCUMENTATION
     assert "matplotlib" not in DOCUMENTATION

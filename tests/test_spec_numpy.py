@@ -8,9 +8,16 @@ from otter.pond import ModelSpec
 
 
 def _spec(X: pd.DataFrame, y=None, dependent=None) -> ModelSpec:
-    return ModelSpec(X=X, y=y, independents=tuple(X.columns), controls=(),
-                     dependent=dependent, source_label="full", n=len(X),
-                     data=X.copy())
+    return ModelSpec(
+        X=X,
+        y=y,
+        independents=tuple(X.columns),
+        controls=(),
+        dependent=dependent,
+        source_label="full",
+        n=len(X),
+        data=X.copy(),
+    )
 
 
 def test_x_and_y_come_back_as_float_arrays():

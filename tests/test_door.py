@@ -81,5 +81,5 @@ def test_pond_accepts_an_arrow_style_object_end_to_end():
 def test_pond_still_refuses_a_non_tabular_source_and_says_its_type():
     pond = Pond(_NotTabular())
     assert len(pond.data) == 0
-    with pytest.raises(Exception):
+    with pytest.raises(Exception):  # noqa: B017
         pond.set_dependent("a")

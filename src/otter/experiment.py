@@ -19,15 +19,20 @@ A worked example, from planning to result::
     # How many units do we need to see a 2% lift on a metric averaging 120
     # with a standard deviation of 300, splitting the sample evenly?
     size = sample_size_for_mean(
-        baseline_mean=120.0, baseline_sd=300.0, min_lift_pct=2.0,
+        baseline_mean=120.0,
+        baseline_sd=300.0,
+        min_lift_pct=2.0,
     )
     size.treatment_n, size.control_n
 
     # Randomise, then measure once the data is in.
     assignment = assign_groups(user_ids, {"control": 0.5, "treatment": 0.5}, seed=1)
     compare_groups(
-        data, group_col="group", metric_cols=["revenue"],
-        control="control", treatment="treatment",
+        data,
+        group_col="group",
+        metric_cols=["revenue"],
+        control="control",
+        treatment="treatment",
     )
 
 ON THE STATISTICS. Continuous comparisons use Welch's t-test, which does not
@@ -41,8 +46,9 @@ are corrected for multiplicity, Benjamini-Hochberg by default.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Literal, Mapping, Sequence
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -186,9 +192,8 @@ def sample_size_for_proportion(
             f"a {min_lift_pct}% lift on a baseline of {baseline_rate} implies "
             f"a rate of {treated_rate:.4f}, which is not a proportion"
         )
-    var_sum = (
-        baseline_rate * (1.0 - baseline_rate)
-        + treated_rate * (1.0 - treated_rate)
+    var_sum = baseline_rate * (1.0 - baseline_rate) + treated_rate * (
+        1.0 - treated_rate
     )
     n = var_sum / (baseline_rate - treated_rate) ** 2 * (z_alpha + z_beta) ** 2 * 2.0
     n_prime = n * (1.0 + ratio) ** 2 / (4.0 * ratio)
@@ -300,9 +305,7 @@ def assign_groups(
         )
     rng = np.random.default_rng(seed)
     chosen = rng.choice(len(names), size=len(unit_list), p=weights)
-    return pd.DataFrame(
-        {"unit": unit_list, "group": [names[i] for i in chosen]}
-    )
+    return pd.DataFrame({"unit": unit_list, "group": [names[i] for i in chosen]})
 
 
 def cuped_adjust(
@@ -334,7 +337,9 @@ def cuped_adjust(
 
 
 def _welch(
-    treated: "pd.Series[float]", control: "pd.Series[float]", alpha: float,
+    treated: pd.Series[float],
+    control: pd.Series[float],
+    alpha: float,
     alternative: Alternative,
 ) -> dict[str, object]:
     """One Welch comparison, as a row."""

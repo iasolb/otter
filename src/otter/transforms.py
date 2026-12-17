@@ -13,7 +13,6 @@ Multi-column transforms (for use with calculate_and_attach):
 import numpy as np
 import pandas as pd
 
-
 # ---------------------------------------------------------------------------
 # Single-column transforms (Series -> Series)
 # ---------------------------------------------------------------------------

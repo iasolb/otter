@@ -4,28 +4,26 @@ Tests for Pond and transforms.
 Run with: pytest tests/test_pond.py -v
 """
 
-import tempfile
 import numpy as np
 import pandas as pd
 import pytest
 
 from otter import Pond
 from otter.transforms import (
-    mean_center,
-    z_score,
-    min_max_scale,
-    log_transform,
-    log1p_transform,
-    square,
-    rank_transform,
-    winsorize,
     demean_by_group,
     interaction,
+    log1p_transform,
+    log_transform,
+    mean_center,
+    min_max_scale,
+    rank_transform,
     row_mean,
     row_sum,
     safe_ratio,
+    square,
+    winsorize,
+    z_score,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -183,9 +181,7 @@ class TestVariables:
 
 class TestModelSpec:
     def test_spec_data_contains_only_columns_in_spec_order(self):
-        data = pd.DataFrame(
-            {"a": [1, 2], "b": [3, 4], "c": [5, 6], "d": [7, 8]}
-        )
+        data = pd.DataFrame({"a": [1, 2], "b": [3, 4], "c": [5, 6], "d": [7, 8]})
         pond = Pond(data)
         pond.set_dependent("a")
         pond.add_independents("b")

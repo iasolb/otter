@@ -11,8 +11,13 @@ size.treatment_n, size.control_n, size.total_n
 
 # Randomise reproducibly, then measure.
 assign_groups(user_ids, {"control": 0.5, "treatment": 0.5}, seed=1)
-compare_groups(data, group_col="group", metric_cols=["revenue", "orders"],
-               control="control", treatment="treatment")
+compare_groups(
+    data,
+    group_col="group",
+    metric_cols=["revenue", "orders"],
+    control="control",
+    treatment="treatment",
+)
 ```
 
 Comparisons use Welch's t-test and Benjamini-Hochberg correction across metrics.

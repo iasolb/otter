@@ -35,11 +35,13 @@ pip install "otter[plots]"    # kaleido, for plotly's static image export
 from otter import Pond
 from otter import mean_center, log_transform
 
+
 def clean(df):
     df.columns = df.columns.str.lower().str.strip()
     df = df.dropna(subset=["income", "age", "education"])
     df["female"] = (df["gender"] == "F").astype(int)
     return df
+
 
 # Initialize from a CSV with a cleaning function
 pond = Pond("survey_data.csv", clean)

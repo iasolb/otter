@@ -102,7 +102,7 @@ def test_an_unsupported_format_is_named_and_the_options_listed(tmp_path, capsys)
     out = capsys.readouterr().out
     assert handler.data.empty
     assert "weird" in out
-    assert "csv" in out          # lists what IS supported
+    assert "csv" in out  # lists what IS supported
 
 
 # ── failure returns an empty frame, and says why ──────────────────────────
@@ -123,7 +123,9 @@ def test_a_missing_file_gives_an_empty_frame_not_none(capsys):
         lambda handler: handler.set_dependent("income"),
         lambda handler: handler.add_independents("age"),
         lambda handler: handler.add_controls("age"),
-        lambda handler: handler.normalize_and_attach("income", lambda s: s, "income_copy"),
+        lambda handler: handler.normalize_and_attach(
+            "income", lambda s: s, "income_copy"
+        ),
         lambda handler: handler.calculate_and_attach(
             ["age", "income"], lambda df: df["age"], "age_copy"
         ),
@@ -131,9 +133,7 @@ def test_a_missing_file_gives_an_empty_frame_not_none(capsys):
 )
 def test_operations_after_a_failed_load_raise_a_named_error(operation):
     handler = Pond("nonexistent.csv", identity)
-    with pytest.raises(
-        PondLoadFailedError, match="nonexistent\\.csv"
-    ) as excinfo:
+    with pytest.raises(PondLoadFailedError, match="nonexistent\\.csv") as excinfo:
         operation(handler)
     assert "loading source 'nonexistent.csv' failed" in str(excinfo.value)
 
@@ -206,7 +206,7 @@ def test_parquet_loader_round_trips(tmp_path, frame):
     path = tmp_path / "f.parquet"
     try:
         frame.to_parquet(path)
-    except (ImportError, ValueError) as exc:      # no pyarrow/fastparquet
+    except (ImportError, ValueError) as exc:  # no pyarrow/fastparquet
         pytest.skip(f"parquet engine unavailable: {exc}")
     pd.testing.assert_frame_equal(parquet_loader(path), frame)
 
@@ -243,7 +243,7 @@ def test_pickle_loader_merges_on_a_shared_non_numeric_key(tmp_path):
 
     out = pickle_loader(path)
     assert set(out.columns) == {"date", "x", "y"}
-    assert len(out) == 3                      # outer merge over a, b, c
+    assert len(out) == 3  # outer merge over a, b, c
 
 
 def test_pickle_loader_stacks_with_a_series_label_when_nothing_is_mergeable(tmp_path):
