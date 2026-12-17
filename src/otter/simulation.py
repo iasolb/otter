@@ -10,12 +10,13 @@ Add a distribution by adding an entry to `_DISTRIBUTION_REGISTRY`; everything
 that draws, fits or inverts a distribution reads it from there.
 """
 
+from collections.abc import Callable
+from copy import deepcopy
+from dataclasses import dataclass, field
+
 import numpy as np
 import pandas as pd
 import scipy.stats as stats
-from typing import Optional, Callable, Any
-from dataclasses import dataclass, field
-from copy import deepcopy
 
 # ---------------------------------------------------------------------------
 # 1. INPUT SPECIFICATION
@@ -37,7 +38,9 @@ _DISTRIBUTION_REGISTRY: dict[str, dict] = {
         "scipy_ppf_args": lambda p: (p["low"], p["high"] - p["low"]),
     },
     "lognormal": {
-        "draw": lambda rng, n, p: rng.lognormal(mean=p["mean"], sigma=p["sigma"], size=n),
+        "draw": lambda rng, n, p: rng.lognormal(
+            mean=p["mean"], sigma=p["sigma"], size=n
+        ),
         "param_keys": ("mean", "sigma"),
         "scipy": stats.lognorm,
         "scipy_fit_map": lambda s, loc, scale: {"mean": np.log(scale), "sigma": s},
@@ -51,11 +54,21 @@ _DISTRIBUTION_REGISTRY: dict[str, dict] = {
         "scipy_ppf_args": lambda p: (p["a"], p["b"]),
     },
     "triangular": {
-        "draw": lambda rng, n, p: rng.triangular(left=p["left"], mode=p["mode"], right=p["right"], size=n),
+        "draw": lambda rng, n, p: rng.triangular(
+            left=p["left"], mode=p["mode"], right=p["right"], size=n
+        ),
         "param_keys": ("left", "mode", "right"),
         "scipy": stats.triang,
-        "scipy_fit_map": lambda c, loc, scale: {"left": loc, "mode": loc + c * scale, "right": loc + scale},
-        "scipy_ppf_args": lambda p: ((p["mode"] - p["left"]) / (p["right"] - p["left"]), p["left"], p["right"] - p["left"]),
+        "scipy_fit_map": lambda c, loc, scale: {
+            "left": loc,
+            "mode": loc + c * scale,
+            "right": loc + scale,
+        },
+        "scipy_ppf_args": lambda p: (
+            (p["mode"] - p["left"]) / (p["right"] - p["left"]),
+            p["left"],
+            p["right"] - p["left"],
+        ),
     },
     "exponential": {
         "draw": lambda rng, n, p: rng.exponential(scale=p["scale"], size=n),
@@ -81,7 +94,7 @@ class DistributionSpec:
     name: str
     dist_type: str
     params: dict = field(default_factory=dict)
-    empirical_data: Optional[np.ndarray] = None
+    empirical_data: np.ndarray | None = None
 
     def __post_init__(self):
         self.dist_type = self.dist_type.lower().strip()
@@ -90,15 +103,21 @@ class DistributionSpec:
     def _validate(self) -> None:
         if self.dist_type == "empirical":
             if self.empirical_data is None or len(self.empirical_data) == 0:
-                raise ValueError(f"Variable '{self.name}': empirical dist_type requires non-empty empirical_data array.")
+                raise ValueError(
+                    f"Variable '{self.name}': empirical dist_type requires non-empty empirical_data array."
+                )
             return
         if self.dist_type not in _DISTRIBUTION_REGISTRY:
-            raise ValueError(f"Variable '{self.name}': unknown dist_type '{self.dist_type}'. Supported: {list(_DISTRIBUTION_REGISTRY.keys()) + ['empirical']}")
+            raise ValueError(
+                f"Variable '{self.name}': unknown dist_type '{self.dist_type}'. Supported: {list(_DISTRIBUTION_REGISTRY.keys()) + ['empirical']}"
+            )
         required = set(_DISTRIBUTION_REGISTRY[self.dist_type]["param_keys"])
         provided = set(self.params.keys())
         missing = required - provided
         if missing:
-            raise ValueError(f"Variable '{self.name}' ({self.dist_type}): missing required params: {missing}. Expected: {required}")
+            raise ValueError(
+                f"Variable '{self.name}' ({self.dist_type}): missing required params: {missing}. Expected: {required}"
+            )
 
 
 class InputManager:
@@ -110,7 +129,7 @@ class InputManager:
 
     def __init__(self):
         self.specs: dict[str, DistributionSpec] = {}
-        self.correlation_matrix: Optional[np.ndarray] = None
+        self.correlation_matrix: np.ndarray | None = None
         self._variable_order: list[str] = []
 
     @property
@@ -140,7 +159,9 @@ class InputManager:
         self._variable_order.remove(name)
         self.correlation_matrix = None
 
-    def fit_from_data(self, df: pd.DataFrame, columns: list[str], dist_type: str = "normal") -> list[DistributionSpec]:
+    def fit_from_data(
+        self, df: pd.DataFrame, columns: list[str], dist_type: str = "normal"
+    ) -> list[DistributionSpec]:
         """Fit a distribution to each named column and register it.
 
         Returns the specs it created. NaNs are dropped per column, so columns
@@ -153,7 +174,9 @@ class InputManager:
                 raise KeyError(f"Column '{col}' not found in DataFrame.")
             values = df[col].dropna().values
             if dist_type == "empirical":
-                spec = DistributionSpec(name=col, dist_type="empirical", empirical_data=np.array(values))
+                spec = DistributionSpec(
+                    name=col, dist_type="empirical", empirical_data=np.array(values)
+                )
             else:
                 if dist_type not in _DISTRIBUTION_REGISTRY:
                     raise ValueError(f"Unknown dist_type '{dist_type}'.")
@@ -177,14 +200,18 @@ class InputManager:
         n = self.n_variables
         matrix = np.asarray(matrix, dtype=float)
         if matrix.shape != (n, n):
-            raise ValueError(f"Correlation matrix shape {matrix.shape} does not match number of variables ({n}).")
+            raise ValueError(
+                f"Correlation matrix shape {matrix.shape} does not match number of variables ({n})."
+            )
         if not np.allclose(matrix, matrix.T):
             raise ValueError("Correlation matrix must be symmetric.")
         if not np.allclose(np.diag(matrix), 1.0):
             raise ValueError("Correlation matrix diagonal must be all 1s.")
         eigenvalues = np.linalg.eigvalsh(matrix)
         if np.any(eigenvalues < -1e-8):
-            raise ValueError(f"Correlation matrix is not positive semi-definite. Smallest eigenvalue: {eigenvalues.min():.6e}")
+            raise ValueError(
+                f"Correlation matrix is not positive semi-definite. Smallest eigenvalue: {eigenvalues.min():.6e}"
+            )
         self.correlation_matrix = matrix
 
     def infer_correlation_from_data(self, df: pd.DataFrame) -> np.ndarray:
@@ -202,7 +229,9 @@ class InputManager:
             spec = self.specs[name]
             if spec.dist_type == "empirical":
                 if spec.empirical_data is not None:
-                    columns[name] = rng.choice(spec.empirical_data, size=n, replace=True)
+                    columns[name] = rng.choice(
+                        spec.empirical_data, size=n, replace=True
+                    )
             else:
                 draw_fn = _DISTRIBUTION_REGISTRY[spec.dist_type]["draw"]
                 columns[name] = draw_fn(rng, n, spec.params)
@@ -231,7 +260,9 @@ class InputManager:
             if spec.dist_type == "empirical":
                 assert spec.empirical_data is not None, "Missing Empirical Data."
                 sorted_data = np.sort(spec.empirical_data)
-                indices = np.clip((u[:, i] * len(sorted_data)).astype(int), 0, len(sorted_data) - 1)
+                indices = np.clip(
+                    (u[:, i] * len(sorted_data)).astype(int), 0, len(sorted_data) - 1
+                )
                 columns[name] = sorted_data[indices]
             else:
                 registry = _DISTRIBUTION_REGISTRY[spec.dist_type]
@@ -240,7 +271,7 @@ class InputManager:
                 columns[name] = scipy_dist.ppf(u[:, i], *ppf_args)
         return pd.DataFrame(columns)
 
-    def draw(self, n: int, seed: Optional[int] = None) -> pd.DataFrame:
+    def draw(self, n: int, seed: int | None = None) -> pd.DataFrame:
         """Draw `n` rows, one column per variable. Correlated if a correlation
         matrix is set, independent otherwise. Pass `seed` for a repeatable draw."""
         if self.n_variables == 0:
@@ -286,15 +317,15 @@ class SimulationResult:
     """
 
     outcomes: np.ndarray = field(default_factory=lambda: np.array([]))
-    draws: Optional[pd.DataFrame] = None
+    draws: pd.DataFrame | None = None
     n_iterations: int = 0
-    seed: Optional[int] = None
-    mean: Optional[float] = None
-    median: Optional[float] = None
-    std: Optional[float] = None
-    percentiles: Optional[dict[int, float]] = None
-    ci_lower: Optional[float] = None
-    ci_upper: Optional[float] = None
+    seed: int | None = None
+    mean: float | None = None
+    median: float | None = None
+    std: float | None = None
+    percentiles: dict[int, float] | None = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
 
     def summarize(self, confidence: float = 0.95) -> dict:
         """Compute and store mean, median, std, percentiles and a confidence
@@ -315,11 +346,22 @@ class SimulationResult:
         self.std = float(np.std(values, ddof=1))
         pct_keys = [1, 5, 10, 25, 50, 75, 90, 95, 99]
         pct_values = np.percentile(values, pct_keys)
-        self.percentiles = dict(zip(pct_keys, [float(v) for v in pct_values]))
+        self.percentiles = dict(zip(pct_keys, [float(v) for v in pct_values]))  # noqa: B905
         alpha = 1 - confidence
         self.ci_lower = float(np.percentile(values, 100 * alpha / 2))
         self.ci_upper = float(np.percentile(values, 100 * (1 - alpha / 2)))
-        return {"mean": self.mean, "median": self.median, "std": self.std, "min": float(np.min(values)), "max": float(np.max(values)), "percentiles": self.percentiles, "ci_lower": self.ci_lower, "ci_upper": self.ci_upper, "confidence": confidence, "n_iterations": self.n_iterations}
+        return {
+            "mean": self.mean,
+            "median": self.median,
+            "std": self.std,
+            "min": float(np.min(values)),
+            "max": float(np.max(values)),
+            "percentiles": self.percentiles,
+            "ci_lower": self.ci_lower,
+            "ci_upper": self.ci_upper,
+            "confidence": confidence,
+            "n_iterations": self.n_iterations,
+        }
 
     def to_dataframe(self) -> pd.DataFrame:
         """Inputs and outcomes side by side, one row per iteration. Outcomes
@@ -348,7 +390,13 @@ class SimulationResult:
 class MonteCarloEngine:
     """Draws inputs, runs the model, returns the outcomes."""
 
-    def __init__(self, inputs: InputManager, model: ModelFunction, n_iterations: int = 10_000, seed: Optional[int] = None):
+    def __init__(
+        self,
+        inputs: InputManager,
+        model: ModelFunction,
+        n_iterations: int = 10_000,
+        seed: int | None = None,
+    ):
         self.inputs = inputs
         self.model = model
         self.n_iterations = n_iterations
@@ -362,9 +410,16 @@ class MonteCarloEngine:
         """
         draws = self.inputs.draw(self.n_iterations, seed=self.seed)
         outcomes = np.array(self.model.run(draws))
-        return SimulationResult(outcomes=outcomes, draws=draws if store_draws else None, n_iterations=self.n_iterations, seed=self.seed)
+        return SimulationResult(
+            outcomes=outcomes,
+            draws=draws if store_draws else None,
+            n_iterations=self.n_iterations,
+            seed=self.seed,
+        )
 
-    def run_convergence(self, checkpoints: list[int] | None = None) -> list[SimulationResult]:
+    def run_convergence(
+        self, checkpoints: list[int] | None = None
+    ) -> list[SimulationResult]:
         """Summarised snapshots at increasing iteration counts, for plotting how
         the estimate settles.
 
@@ -390,8 +445,15 @@ class MonteCarloEngine:
                 sliced_outcomes = full_result.outcomes.iloc[:cp]
             else:
                 sliced_outcomes = full_result.outcomes[:cp]
-            sliced_draws = full_result.draws.iloc[:cp] if full_result.draws is not None else None
-            snap = SimulationResult(outcomes=sliced_outcomes, draws=sliced_draws, n_iterations=cp, seed=self.seed)
+            sliced_draws = (
+                full_result.draws.iloc[:cp] if full_result.draws is not None else None
+            )
+            snap = SimulationResult(
+                outcomes=sliced_outcomes,
+                draws=sliced_draws,
+                n_iterations=cp,
+                seed=self.seed,
+            )
             snap.summarize()
             snapshots.append(snap)
         return snapshots
@@ -437,14 +499,24 @@ class SensitivityAnalyzer:
         # column is conceptually continuous either way.
         return pd.Series(values, dtype=float)
 
-    def _get_variable_range(self, spec: DistributionSpec, n_steps: int, low_pct: float = 1, high_pct: float = 99) -> np.ndarray:
+    def _get_variable_range(
+        self,
+        spec: DistributionSpec,
+        n_steps: int,
+        low_pct: float = 1,
+        high_pct: float = 99,
+    ) -> np.ndarray:
         """Evenly spaced values spanning a percentile range of one variable.
 
         Percentiles rather than a fixed multiple of the standard deviation, so
         an unbounded distribution does not produce impossible values.
         """
         if spec.dist_type == "empirical":
-            return np.linspace(np.percentile(np.array(spec.empirical_data), low_pct), np.percentile(np.array(spec.empirical_data), high_pct), n_steps)
+            return np.linspace(
+                np.percentile(np.array(spec.empirical_data), low_pct),
+                np.percentile(np.array(spec.empirical_data), high_pct),
+                n_steps,
+            )
         registry = _DISTRIBUTION_REGISTRY[spec.dist_type]
         scipy_dist = registry["scipy"]
         ppf_args = registry["scipy_ppf_args"](spec.params)
@@ -452,7 +524,9 @@ class SensitivityAnalyzer:
         hi = scipy_dist.ppf(high_pct / 100, *ppf_args)
         return np.linspace(lo, hi, n_steps)
 
-    def one_at_a_time(self, variable: str, values: np.ndarray | None = None, n_steps: int = 20) -> pd.DataFrame:
+    def one_at_a_time(
+        self, variable: str, values: np.ndarray | None = None, n_steps: int = 20
+    ) -> pd.DataFrame:
         """Sweep one variable across its range with the rest held central.
 
         Deterministic, not simulated: the model is evaluated once per value, so
@@ -495,10 +569,25 @@ class SensitivityAnalyzer:
             out_hi = self.engine.model.func(row_hi)
             if isinstance(out_hi, dict):
                 out_hi = list(out_hi.values())[0]
-            rows.append({"variable": name, "low_value": lo_val, "high_value": hi_val, "low_outcome": float(out_lo), "high_outcome": float(out_hi), "swing": abs(float(out_hi) - float(out_lo))})
-        return pd.DataFrame(rows).sort_values("swing", ascending=False).reset_index(drop=True)
+            rows.append(
+                {
+                    "variable": name,
+                    "low_value": lo_val,
+                    "high_value": hi_val,
+                    "low_outcome": float(out_lo),
+                    "high_outcome": float(out_hi),
+                    "swing": abs(float(out_hi) - float(out_lo)),
+                }
+            )
+        return (
+            pd.DataFrame(rows)
+            .sort_values("swing", ascending=False)
+            .reset_index(drop=True)
+        )
 
-    def sobol_indices(self, n_samples: int = 10_000, seed: Optional[int] = None) -> pd.DataFrame:
+    def sobol_indices(
+        self, n_samples: int = 10_000, seed: int | None = None
+    ) -> pd.DataFrame:
         """First-order Sobol indices with bootstrapped confidence, biggest first.
 
         S1 is the share of outcome variance explained by each variable on its
@@ -521,7 +610,7 @@ class SensitivityAnalyzer:
             f_B = np.array(f_B.iloc[:, 0].values)
         S1_values = []
         names = mgr.variable_names
-        for i, name in enumerate(names):
+        for i, name in enumerate(names):  # noqa: B007
             AB_i = A.copy()
             AB_i[name] = B[name].values
             f_AB_i = self.engine.model.run(AB_i)
@@ -550,7 +639,13 @@ class SensitivityAnalyzer:
                     f_AB_i_b = f_AB_i_b.iloc[:, 0].values
                 S1_boot[b, i] = np.mean(f_B_b * (f_AB_i_b - f_A_b)) / total_var_b
         S1_conf = 1.96 * np.std(S1_boot, axis=0, ddof=1)
-        return pd.DataFrame({"variable": names, "S1": S1_values, "S1_conf": S1_conf.tolist()}).sort_values("S1", ascending=False).reset_index(drop=True)
+        return (
+            pd.DataFrame(
+                {"variable": names, "S1": S1_values, "S1_conf": S1_conf.tolist()}
+            )
+            .sort_values("S1", ascending=False)
+            .reset_index(drop=True)
+        )
 
 
 @dataclass
@@ -572,7 +667,14 @@ class ScenarioComparator:
     overrides rather than sampling noise.
     """
 
-    def __init__(self, base_inputs: InputManager, model: ModelFunction, scenarios: list[Scenario], n_iterations: int = 10_000, seed: Optional[int] = None):
+    def __init__(
+        self,
+        base_inputs: InputManager,
+        model: ModelFunction,
+        scenarios: list[Scenario],
+        n_iterations: int = 10_000,
+        seed: int | None = None,
+    ):
         self.base_inputs = base_inputs
         self.model = model
         self.scenarios = scenarios
@@ -586,7 +688,9 @@ class ScenarioComparator:
         modified = deepcopy(self.base_inputs)
         for var_name, param_overrides in scenario.overrides.items():
             if var_name not in modified.specs:
-                raise KeyError(f"Scenario '{scenario.name}' overrides variable '{var_name}' which is not registered.")
+                raise KeyError(
+                    f"Scenario '{scenario.name}' overrides variable '{var_name}' which is not registered."
+                )
             spec = modified.specs[var_name]
             spec.params.update(param_overrides)
         return modified
@@ -594,13 +698,17 @@ class ScenarioComparator:
     def run_all(self) -> dict[str, SimulationResult]:
         """Run every scenario plus the baseline. Keyed by scenario name, with
         the baseline under "baseline"; results are summarised."""
-        engine = MonteCarloEngine(self.base_inputs, self.model, self.n_iterations, self.seed)
+        engine = MonteCarloEngine(
+            self.base_inputs, self.model, self.n_iterations, self.seed
+        )
         baseline_result = engine.run()
         baseline_result.summarize()
         self._results["baseline"] = baseline_result
         for scenario in self.scenarios:
             modified_inputs = self._apply_overrides(scenario)
-            engine = MonteCarloEngine(modified_inputs, self.model, self.n_iterations, self.seed)
+            engine = MonteCarloEngine(
+                modified_inputs, self.model, self.n_iterations, self.seed
+            )
             result = engine.run()
             result.summarize()
             self._results[scenario.name] = result
@@ -615,7 +723,30 @@ class ScenarioComparator:
         for name, result in self._results.items():
             if result.mean is None:
                 result.summarize()
-            rows.append({"scenario": name, "mean": result.mean, "median": result.median, "std": result.std, "ci_lower": result.ci_lower, "ci_upper": result.ci_upper, "min": float(np.min(result.outcomes if not isinstance(result.outcomes, pd.DataFrame) else result.outcomes.iloc[:, 0])), "max": float(np.max(result.outcomes if not isinstance(result.outcomes, pd.DataFrame) else result.outcomes.iloc[:, 0]))})
+            rows.append(
+                {
+                    "scenario": name,
+                    "mean": result.mean,
+                    "median": result.median,
+                    "std": result.std,
+                    "ci_lower": result.ci_lower,
+                    "ci_upper": result.ci_upper,
+                    "min": float(
+                        np.min(
+                            result.outcomes
+                            if not isinstance(result.outcomes, pd.DataFrame)
+                            else result.outcomes.iloc[:, 0]
+                        )
+                    ),
+                    "max": float(
+                        np.max(
+                            result.outcomes
+                            if not isinstance(result.outcomes, pd.DataFrame)
+                            else result.outcomes.iloc[:, 0]
+                        )
+                    ),
+                }
+            )
         return pd.DataFrame(rows)
 
 
@@ -635,12 +766,22 @@ class ConvergenceDiagnostics:
         cum_sq_sum = np.cumsum(outcomes**2)
         with np.errstate(invalid="ignore"):
             cum_var = (cum_sq_sum / iterations) - cum_mean**2
-            cum_var = np.where(iterations > 1, cum_var * iterations / (iterations - 1), 0.0)
+            cum_var = np.where(
+                iterations > 1, cum_var * iterations / (iterations - 1), 0.0
+            )
         cum_std = np.sqrt(np.maximum(cum_var, 0.0))
-        return pd.DataFrame({"iteration": iterations, "cumulative_mean": cum_mean, "cumulative_std": cum_std})
+        return pd.DataFrame(
+            {
+                "iteration": iterations,
+                "cumulative_mean": cum_mean,
+                "cumulative_std": cum_std,
+            }
+        )
 
     @staticmethod
-    def is_converged(outcomes: np.ndarray, window: int = 1000, tolerance: float = 0.01) -> bool:
+    def is_converged(
+        outcomes: np.ndarray, window: int = 1000, tolerance: float = 0.01
+    ) -> bool:
         """True when the last `window` iterations agree with the overall mean to
         within `tolerance`, relatively.
 
@@ -659,7 +800,9 @@ class ConvergenceDiagnostics:
         return bool(relative_diff < tolerance)
 
     @staticmethod
-    def suggest_n(outcomes: np.ndarray, target_tolerance: float = 0.005, confidence: float = 0.95) -> int:
+    def suggest_n(
+        outcomes: np.ndarray, target_tolerance: float = 0.005, confidence: float = 0.95
+    ) -> int:
         """How many iterations to hit `target_tolerance` on the mean.
 
         Never returns fewer than you already ran, so it reads as "run at least
@@ -687,8 +830,9 @@ class Simulation:
         sim = Simulation(
             variables=[
                 DistributionSpec("price", "normal", {"mean": 10, "std": 2}),
-                DistributionSpec("units", "triangular",
-                                 {"left": 80, "mode": 100, "right": 150}),
+                DistributionSpec(
+                    "units", "triangular", {"left": 80, "mode": 100, "right": 150}
+                ),
             ],
             model=lambda row: row["price"] * row["units"],
             seed=42,
@@ -703,7 +847,16 @@ class Simulation:
     order the variables were given.
     """
 
-    def __init__(self, variables: list[DistributionSpec], model: Callable, *, vectorized: bool = False, n_iterations: int = 10_000, seed: Optional[int] = None, correlation_matrix: Optional[np.ndarray] = None):
+    def __init__(
+        self,
+        variables: list[DistributionSpec],
+        model: Callable,
+        *,
+        vectorized: bool = False,
+        n_iterations: int = 10_000,
+        seed: int | None = None,
+        correlation_matrix: np.ndarray | None = None,
+    ):
         self.input_manager = InputManager()
         self.model_fn = ModelFunction(model, vectorized=vectorized)
         self.n_iterations = n_iterations
@@ -711,7 +864,9 @@ class Simulation:
         self.input_manager.add_variables(variables)
         if correlation_matrix is not None:
             self.input_manager.set_correlation_matrix(correlation_matrix)
-        self.engine = MonteCarloEngine(self.input_manager, self.model_fn, n_iterations, seed)
+        self.engine = MonteCarloEngine(
+            self.input_manager, self.model_fn, n_iterations, seed
+        )
         self.sensitivity = SensitivityAnalyzer(self.engine)
         self.convergence = ConvergenceDiagnostics
 
@@ -721,14 +876,28 @@ class Simulation:
         result.summarize()
         return result
 
-    def compare_scenarios(self, scenarios: list[Scenario]) -> dict[str, SimulationResult]:
+    def compare_scenarios(
+        self, scenarios: list[Scenario]
+    ) -> dict[str, SimulationResult]:
         """Run these scenarios against the baseline. Results keyed by name."""
-        comparator = ScenarioComparator(base_inputs=self.input_manager, model=self.model_fn, scenarios=scenarios, n_iterations=self.n_iterations, seed=self.seed)
+        comparator = ScenarioComparator(
+            base_inputs=self.input_manager,
+            model=self.model_fn,
+            scenarios=scenarios,
+            n_iterations=self.n_iterations,
+            seed=self.seed,
+        )
         return comparator.run_all()
 
     def compare_scenarios_summary(self, scenarios: list[Scenario]) -> pd.DataFrame:
         """Same as `compare_scenarios` but returns the comparison table."""
-        comparator = ScenarioComparator(base_inputs=self.input_manager, model=self.model_fn, scenarios=scenarios, n_iterations=self.n_iterations, seed=self.seed)
+        comparator = ScenarioComparator(
+            base_inputs=self.input_manager,
+            model=self.model_fn,
+            scenarios=scenarios,
+            n_iterations=self.n_iterations,
+            seed=self.seed,
+        )
         comparator.run_all()
         return comparator.compare_summary()
 
@@ -743,10 +912,26 @@ class Simulation:
         mean = np.mean(values)
         se = np.std(values, ddof=1) / np.sqrt(len(values))
         relative_se = se / abs(mean) if abs(mean) > 1e-15 else 0.0
-        return {"is_converged": is_conv, "suggested_n": suggested, "current_n": len(values), "relative_se": relative_se}
+        return {
+            "is_converged": is_conv,
+            "suggested_n": suggested,
+            "current_n": len(values),
+            "relative_se": relative_se,
+        }
 
     @classmethod
-    def from_spec(cls, spec, model: Optional[Callable] = None, *, dist_type: str = "normal", overrides: Optional[dict[str, dict]] = None, include_dependent: bool = False, n_iterations: int = 10_000, seed: Optional[int] = None, vectorized: bool = False) -> "Simulation":
+    def from_spec(
+        cls,
+        spec,
+        model: Callable | None = None,
+        *,
+        dist_type: str = "normal",
+        overrides: dict[str, dict] | None = None,
+        include_dependent: bool = False,
+        n_iterations: int = 10_000,
+        seed: int | None = None,
+        vectorized: bool = False,
+    ) -> "Simulation":
         """Build a simulation by fitting distributions to a ModelSpec's real data.
 
         Fits every independent and control column, and infers their correlation
@@ -761,11 +946,17 @@ class Simulation:
         `{column: {"dist_type": ...}}`, on top of the `dist_type` default.
         """
         if include_dependent and model is not None:
-            raise ValueError("Cannot use both include_dependent=True and a model function.")
+            raise ValueError(
+                "Cannot use both include_dependent=True and a model function."
+            )
         if not include_dependent and model is None:
-            raise ValueError("A model function is required when include_dependent=False.")
+            raise ValueError(
+                "A model function is required when include_dependent=False."
+            )
         if include_dependent and spec.dependent is None:
-            raise ValueError("include_dependent=True but the ModelSpec has no dependent variable.")
+            raise ValueError(
+                "include_dependent=True but the ModelSpec has no dependent variable."
+            )
         overrides = overrides or {}
         columns_to_fit = list(spec.independents) + list(spec.controls)
         if include_dependent:

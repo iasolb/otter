@@ -1,15 +1,18 @@
 """Pond - Supports data assignment and model customization"""
 
+import pickle
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import reduce
+from pathlib import Path
+from typing import Any
+
+import geopandas as gpd
 import numpy as np
 import pandas as pd
-from typing import Optional, Callable, Any
-from pathlib import Path
-from dataclasses import dataclass
-import geopandas as gpd
-from functools import reduce
-import pickle
 
 from otter._where import filter_frame, filter_lazy, is_lazy
+
 
 @dataclass(frozen=True)
 class ModelSpec:
@@ -30,10 +33,10 @@ class ModelSpec:
     """
 
     X: pd.DataFrame
-    y: Optional[pd.Series]
+    y: pd.Series | None
     independents: tuple
     controls: tuple
-    dependent: Optional[str]
+    dependent: str | None
     source_label: str
     n: int
     data: pd.DataFrame
@@ -50,7 +53,7 @@ class ModelSpec:
             return (self.dependent,) + self.independents + self.controls
         return self.independents + self.controls
 
-    def to_numpy(self) -> tuple[np.ndarray, Optional[np.ndarray]]:
+    def to_numpy(self) -> tuple[np.ndarray, np.ndarray | None]:
         """The design matrix and the dependent as float numpy arrays.
 
         Numpy is otter's compute type; the DataFrame stays the boundary. Columns
@@ -58,8 +61,11 @@ class ModelSpec:
         is None when no dependent is set. A column that is not numeric raises
         ValueError naming it, never a silent coercion.
         """
-        bad = [str(c) for c in self.X.columns
-               if not pd.api.types.is_numeric_dtype(self.X[c])]
+        bad = [
+            str(c)
+            for c in self.X.columns
+            if not pd.api.types.is_numeric_dtype(self.X[c])
+        ]
         if bad:
             raise ValueError(f"non-numeric column(s) in X: {', '.join(bad)}")
         X = self.X.to_numpy(dtype=float, copy=True)
@@ -74,8 +80,6 @@ class ModelSpec:
             f"independents={list(self.independents)}, "
             f"controls={list(self.controls)})"
         )
-
-    
 
 
 class PondLoadFailedError(RuntimeError):
@@ -174,7 +178,7 @@ _LOADER_REG = {
 }
 
 
-def _to_frame(obj: Any) -> Optional[pd.DataFrame]:
+def _to_frame(obj: Any) -> pd.DataFrame | None:
     """Any in-memory tabular object -> a DataFrame, or None if it is not one.
 
     Returning None is a REAL answer, distinct from an empty table, and the
@@ -238,8 +242,8 @@ class Pond:
     def __init__(
         self,
         source: Path | str | pd.DataFrame | gpd.GeoDataFrame | Any,
-        handler: Optional[Callable] = None,
-        data_format: Optional[str] = None,
+        handler: Callable | None = None,
+        data_format: str | None = None,
     ):
         """
         Args:
@@ -267,16 +271,16 @@ class Pond:
         self.dependent = None
         self.independents = []
         self.controls = []
-        self._source_mode: Optional[str] = (
+        self._source_mode: str | None = (
             None  # "full" or "pool", locked on first variable call
         )
 
     @staticmethod
     def _load(
         source: Path | str | Any,
-        handler: Optional[Callable],
-        data_format: Optional[str] = None,
-    ) -> tuple[pd.DataFrame | gpd.GeoDataFrame, bool, Optional[str]]:
+        handler: Callable | None,
+        data_format: str | None = None,
+    ) -> tuple[pd.DataFrame | gpd.GeoDataFrame, bool, str | None]:
         """Load from a path or take a frame as given, then run `handler` over it.
 
         Returns an EMPTY frame rather than raising when the source or format is
@@ -306,8 +310,7 @@ class Pond:
             fmt = data_format or source.suffix.lstrip(".").lower()
             if fmt not in _LOADER_REG:
                 print(
-                    f"Unsupported data_format '{fmt}'. "
-                    f"Supported: {sorted(_LOADER_REG)}"
+                    f"Unsupported data_format '{fmt}'. Supported: {sorted(_LOADER_REG)}"
                 )
                 return pd.DataFrame(), True, str(source)
             try:
@@ -355,18 +358,18 @@ class Pond:
             )
 
     @property
-    def data(self) -> Optional[pd.DataFrame]:
+    def data(self) -> pd.DataFrame | None:
         """The full table. From a lazy source it is materialised on first use."""
         if self._data is None and self._lazy is not None:
             self._data = self._lazy.df()
         return self._data
 
     @data.setter
-    def data(self, value: Optional[pd.DataFrame]) -> None:
+    def data(self, value: pd.DataFrame | None) -> None:
         self._data = value
 
     def create_pool(
-        self, condition: Optional[Callable] = None, *, where: Optional[str] = None
+        self, condition: Callable | None = None, *, where: str | None = None
     ) -> None:
         """
         Example Usage:
@@ -466,14 +469,14 @@ class Pond:
             self.controls.append(df[col])
         print(f"Control variables: {[s.name for s in self.controls]}")
 
-    def get_X(self) -> Optional[pd.DataFrame]:
+    def get_X(self) -> pd.DataFrame | None:
         if not self.independents:
             print("No independent variables set")
             return None
         cols = self.independents + self.controls
         return pd.concat(cols, axis=1)
 
-    def get_y(self) -> Optional[pd.Series]:
+    def get_y(self) -> pd.Series | None:
         if self.dependent is None:
             print("No dependent variable set")
             return None

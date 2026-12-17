@@ -42,8 +42,8 @@ Define an uncertain variable and its probability distribution. Construction vali
 | `"empirical"` | `empirical_data=np.array([...])` |
 
 ```python
-DistributionSpec("revenue",  "normal",   {"mean": 1e6, "std": 2e5})
-DistributionSpec("cost",     "uniform",  {"low": 4e5, "high": 7e5})
+DistributionSpec("revenue", "normal", {"mean": 1e6, "std": 2e5})
+DistributionSpec("cost", "uniform", {"low": 4e5, "high": 7e5})
 DistributionSpec("duration", "empirical", empirical_data=observed_array)
 ```
 
@@ -87,10 +87,13 @@ model = ModelFunction(
     vectorized=True,
 )
 
+
 # Multi-output: return a dict per row
 def multi(row):
     profit = row["revenue"] - row["cost"]
     return {"profit": profit, "margin": profit / row["revenue"]}
+
+
 model = ModelFunction(multi)
 ```
 
@@ -109,18 +112,18 @@ result = engine.run(store_draws=False)  # save memory on large runs
 Store simulation outcomes and summary statistics.
 
 ```python
-result.outcomes         # np.ndarray of model outputs
-result.draws            # DataFrame of input draws (if stored)
+result.outcomes  # np.ndarray of model outputs
+result.draws  # DataFrame of input draws (if stored)
 
-result.summarize()      # compute and cache all stats, returns dict
-result.mean             # cached after summarize()
+result.summarize()  # compute and cache all stats, returns dict
+result.mean  # cached after summarize()
 result.median
 result.std
-result.ci_lower         # 95% CI by default
+result.ci_lower  # 95% CI by default
 result.ci_upper
-result.percentiles      # {1: ..., 5: ..., 10: ..., 25: ..., 50: ..., 75: ..., 90: ..., 95: ..., 99: ...}
+result.percentiles  # {1: ..., 5: ..., 10: ..., 25: ..., 50: ..., 75: ..., 90: ..., 95: ..., 99: ...}
 
-result.to_dataframe()   # draws + outcomes in one exportable DataFrame
+result.to_dataframe()  # draws + outcomes in one exportable DataFrame
 ```
 
 ## `Simulation(variables, model, *, n_iterations=10_000, seed=None, ...)`
@@ -130,9 +133,9 @@ The top-level facade connects the simulation components. Use `DistributionSpec` 
 ```python
 sim = Simulation(
     variables=[
-        DistributionSpec("growth",   "normal",     {"mean": 0.4, "std": 0.15}),
-        DistributionSpec("churn",    "beta",        {"a": 2, "b": 30}),
-        DistributionSpec("multiple", "triangular",  {"left": 3, "mode": 8, "right": 20}),
+        DistributionSpec("growth", "normal", {"mean": 0.4, "std": 0.15}),
+        DistributionSpec("churn", "beta", {"a": 2, "b": 30}),
+        DistributionSpec("multiple", "triangular", {"left": 3, "mode": 8, "right": 20}),
     ],
     model=portfolio_value,
     n_iterations=10_000,
@@ -146,10 +149,10 @@ result = sim.run()
 The facade exposes sub-components directly:
 
 ```python
-sim.engine                  # MonteCarloEngine
-sim.input_manager           # InputManager
-sim.sensitivity             # SensitivityAnalyzer
-sim.convergence             # ConvergenceDiagnostics (class reference)
+sim.engine  # MonteCarloEngine
+sim.input_manager  # InputManager
+sim.sensitivity  # SensitivityAnalyzer
+sim.convergence  # ConvergenceDiagnostics (class reference)
 ```
 
 Plotting uses `SimulationPlotter` rather than the facade, keeping plotting dependencies separate from the simulation engine. See [Plotting](#plotting).
@@ -171,7 +174,8 @@ sim = Simulation.from_spec(spec, model=my_func, seed=42)
 
 # With per-column overrides
 sim = Simulation.from_spec(
-    spec, model=my_func,
+    spec,
+    model=my_func,
     overrides={"income": {"dist_type": "lognormal"}},
 )
 
@@ -206,13 +210,19 @@ Define named scenarios using distribution parameter overrides and compare their 
 from otter import Scenario
 
 scenarios = [
-    Scenario("bull_market", overrides={
-        "multiple": {"left": 8, "mode": 15, "right": 30},
-    }),
-    Scenario("bear_market", overrides={
-        "multiple": {"left": 2, "mode": 4, "right": 8},
-        "growth": {"mean": 0.20},
-    }),
+    Scenario(
+        "bull_market",
+        overrides={
+            "multiple": {"left": 8, "mode": 15, "right": 30},
+        },
+    ),
+    Scenario(
+        "bear_market",
+        overrides={
+            "multiple": {"left": 2, "mode": 4, "right": 8},
+            "growth": {"mean": 0.20},
+        },
+    ),
 ]
 
 # Full results
@@ -257,16 +267,20 @@ Each plot method is a static method on `SimulationPlotter` and returns a Plotly 
 ```python
 from otter import SimulationPlotter
 
-fig = SimulationPlotter.histogram(result)                         # distribution with CI shading
-fig = SimulationPlotter.cumulative_density(result)                # empirical CDF with percentile markers
-fig = SimulationPlotter.convergence_plot(result.outcomes)         # running mean ± SE
-fig = SimulationPlotter.tornado_chart(tornado)                    # sensitivity swings
-fig = SimulationPlotter.scenario_comparison(results)              # overlaid KDE curves
-fig = SimulationPlotter.histogram_comparison(results)             # overlaid histograms
-fig = SimulationPlotter.tornado_comparison([t1, t2], ["a", "b"])  # side-by-side tornados
+fig = SimulationPlotter.histogram(result)  # distribution with CI shading
+fig = SimulationPlotter.cumulative_density(
+    result
+)  # empirical CDF with percentile markers
+fig = SimulationPlotter.convergence_plot(result.outcomes)  # running mean ± SE
+fig = SimulationPlotter.tornado_chart(tornado)  # sensitivity swings
+fig = SimulationPlotter.scenario_comparison(results)  # overlaid KDE curves
+fig = SimulationPlotter.histogram_comparison(results)  # overlaid histograms
+fig = SimulationPlotter.tornado_comparison(
+    [t1, t2], ["a", "b"]
+)  # side-by-side tornados
 
-fig.show()                              # interactive
-fig.write_html("output.html")           # standalone page, no extra install
+fig.show()  # interactive
+fig.write_html("output.html")  # standalone page, no extra install
 fig.write_image("output.png", scale=2)  # static image, needs otter[plots] (kaleido)
 ```
 

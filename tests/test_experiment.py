@@ -28,7 +28,6 @@ from otter.experiment import (
     sample_size_for_proportion,
 )
 
-
 # ── sizing a continuous metric ────────────────────────────────────────────
 
 
@@ -225,8 +224,8 @@ def experiment():
     group = np.where(np.arange(n) % 2 == 0, "control", "treatment")
     pre = rng.normal(100.0, 25.0, size=n)
     revenue = pre * 0.5 + rng.normal(50.0, 10.0, size=n)
-    revenue = revenue + (group == "treatment") * 8.0   # a real lift
-    flat = rng.normal(10.0, 2.0, size=n)               # no lift
+    revenue = revenue + (group == "treatment") * 8.0  # a real lift
+    flat = rng.normal(10.0, 2.0, size=n)  # no lift
     return pd.DataFrame(
         {"group": group, "pre_revenue": pre, "revenue": revenue, "flat": flat}
     )
@@ -384,6 +383,7 @@ def test_the_result_keeps_the_requested_column_order():
 
 
 def test_experiment_size_exposes_a_total():
-    size = ExperimentSize(treatment_n=10, control_n=30, effect_size=0.2,
-                          detectable_lift_pct=5.0)
+    size = ExperimentSize(
+        treatment_n=10, control_n=30, effect_size=0.2, detectable_lift_pct=5.0
+    )
     assert size.total_n == 40

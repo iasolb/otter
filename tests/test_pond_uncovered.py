@@ -4,7 +4,6 @@ This file exercises a subset of Pond behaviours that are tightly coupled
 to the public API and should be stable across backend refactors.
 """
 
-import io
 import numpy as np
 import pandas as pd
 import pytest
@@ -39,7 +38,9 @@ def test_calculate_and_attach_full():
     )
     assert "income_plus_educ" in pond.data.columns
     expected = df["income"] + df["education"]
-    np.testing.assert_allclose(pond.data["income_plus_educ"].to_numpy(), expected.to_numpy())
+    np.testing.assert_allclose(
+        pond.data["income_plus_educ"].to_numpy(), expected.to_numpy()
+    )
 
 
 def test_calculate_and_attach_full_false_after_pool():

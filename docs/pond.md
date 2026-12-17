@@ -14,6 +14,7 @@ def clean(df):
     df = df.drop_duplicates()
     return df.dropna()
 
+
 pond = Pond("data.csv", clean)
 
 # From a CSV without cleaning
@@ -81,16 +82,16 @@ Return a frozen `ModelSpec` snapshot of the current variable specification. It c
 ```python
 spec = pond.get_spec()
 
-spec.X              # DataFrame: same as get_X()
-spec.y              # Series: same as get_y()
-spec.independents   # ("education", "experience")
-spec.controls       # ("female",)
-spec.dependent      # "log_income"
-spec.columns        # ("education", "experience", "female")
-spec.all_columns    # ("log_income", "education", "experience", "female")
-spec.source_label   # "full" or "subset"
-spec.n              # number of observations
-spec.data           # copy of the source DataFrame (for distribution fitting)
+spec.X  # DataFrame: same as get_X()
+spec.y  # Series: same as get_y()
+spec.independents  # ("education", "experience")
+spec.controls  # ("female",)
+spec.dependent  # "log_income"
+spec.columns  # ("education", "experience", "female")
+spec.all_columns  # ("log_income", "education", "experience", "female")
+spec.source_label  # "full" or "subset"
+spec.n  # number of observations
+spec.data  # copy of the source DataFrame (for distribution fitting)
 ```
 
 `ModelSpec` connects `Pond` to the simulation module. Pass it to `Simulation.from_spec()` to build a data-driven Monte Carlo simulation.
@@ -131,10 +132,7 @@ pond.calculate_and_attach(["education", "experience"], interaction, "edu_x_exp")
 pond.calculate_and_attach(["math", "reading", "science"], row_mean, "avg_score")
 pond.calculate_and_attach(["q1", "q2", "q3", "q4"], row_sum, "annual_total")
 pond.calculate_and_attach(
-    ["revenue", "visits"],
-    safe_ratio("revenue", "visits"),
-    "rev_per_visit",
-    full=False
+    ["revenue", "visits"], safe_ratio("revenue", "visits"), "rev_per_visit", full=False
 )
 ```
 

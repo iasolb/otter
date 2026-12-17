@@ -9,10 +9,12 @@ import numpy as np
 import statsmodels.api as sm
 from otter import Pond, log_transform, mean_center, square
 
+
 def clean(df):
     df.columns = df.columns.str.lower()
     df["female"] = (df["gender"] == "F").astype(int)
     return df.dropna(subset=["wage", "education", "experience", "age", "gender"])
+
 
 pond = Pond("labor_data.csv", clean)
 
@@ -43,7 +45,9 @@ from otter import Pond, z_score, log1p_transform, safe_ratio
 
 pond = Pond("customer_data.csv", clean)
 
-pond.calculate_and_attach(["revenue", "visits"], safe_ratio("revenue", "visits"), "rev_per_visit")
+pond.calculate_and_attach(
+    ["revenue", "visits"], safe_ratio("revenue", "visits"), "rev_per_visit"
+)
 pond.normalize_and_attach("tenure", z_score, "tenure_z")
 pond.normalize_and_attach("support_tickets", log1p_transform, "log_tickets")
 
@@ -54,7 +58,9 @@ pond.add_controls("gender_code", "region_code")
 X = pond.get_X().fillna(0)
 y = pond.get_y()
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
 rf = RandomForestClassifier(n_estimators=200, random_state=42)
 rf.fit(X_train, y_train)
 print(classification_report(y_test, rf.predict(X_test)))
@@ -100,6 +106,7 @@ This example simulates a venture portfolio's three-year value under uncertainty 
 ```python
 from otter import Simulation, DistributionSpec, Scenario, SimulationPlotter
 
+
 def portfolio_value(row):
     base_arr = 33.0 * 12
     net_growth = row["growth_rate"] - row["churn_rate"]
@@ -107,12 +114,15 @@ def portfolio_value(row):
     terminal = projected_arr * row["revenue_multiple"]
     return terminal / (1 + row["discount_rate"]) ** 3
 
+
 sim = Simulation(
     variables=[
-        DistributionSpec("growth_rate",       "normal",     {"mean": 0.40, "std": 0.15}),
-        DistributionSpec("churn_rate",        "beta",        {"a": 2, "b": 30}),
-        DistributionSpec("revenue_multiple",  "triangular",  {"left": 3, "mode": 8, "right": 20}),
-        DistributionSpec("discount_rate",     "normal",     {"mean": 0.12, "std": 0.03}),
+        DistributionSpec("growth_rate", "normal", {"mean": 0.40, "std": 0.15}),
+        DistributionSpec("churn_rate", "beta", {"a": 2, "b": 30}),
+        DistributionSpec(
+            "revenue_multiple", "triangular", {"left": 3, "mode": 8, "right": 20}
+        ),
+        DistributionSpec("discount_rate", "normal", {"mean": 0.12, "std": 0.03}),
     ],
     model=portfolio_value,
     n_iterations=10_000,
@@ -122,10 +132,16 @@ sim = Simulation(
 result = sim.run()
 tornado = sim.sensitivity.tornado()
 
-results = sim.compare_scenarios([
-    Scenario("bull", overrides={"revenue_multiple": {"left": 8, "mode": 15, "right": 30}}),
-    Scenario("bear", overrides={"revenue_multiple": {"left": 2, "mode": 4, "right": 8}}),
-])
+results = sim.compare_scenarios(
+    [
+        Scenario(
+            "bull", overrides={"revenue_multiple": {"left": 8, "mode": 15, "right": 30}}
+        ),
+        Scenario(
+            "bear", overrides={"revenue_multiple": {"left": 2, "mode": 4, "right": 8}}
+        ),
+    ]
+)
 
 SimulationPlotter.histogram(result).write_html("distribution.html")
 SimulationPlotter.tornado_chart(tornado).write_html("tornado.html")

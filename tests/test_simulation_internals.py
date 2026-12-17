@@ -67,7 +67,10 @@ def test_a_valid_spec_of_every_type_constructs(dist_type):
 
 
 def test_dist_type_is_normalised():
-    assert DistributionSpec("x", "  NORMAL  ", VALID_PARAMS["normal"]).dist_type == "normal"
+    assert (
+        DistributionSpec("x", "  NORMAL  ", VALID_PARAMS["normal"]).dist_type
+        == "normal"
+    )
 
 
 def test_an_unknown_dist_type_is_refused_and_lists_the_options():
@@ -144,9 +147,9 @@ def test_drawing_with_no_variables_raises():
 @pytest.mark.parametrize(
     "matrix, message",
     [
-        (np.eye(3), "does not match"),                              # wrong shape
-        (np.array([[1.0, 0.5], [0.2, 1.0]]), "symmetric"),          # asymmetric
-        (np.array([[0.9, 0.0], [0.0, 0.9]]), "diagonal"),           # bad diagonal
+        (np.eye(3), "does not match"),  # wrong shape
+        (np.array([[1.0, 0.5], [0.2, 1.0]]), "symmetric"),  # asymmetric
+        (np.array([[0.9, 0.0], [0.0, 0.9]]), "diagonal"),  # bad diagonal
         (np.array([[1.0, 1.9], [1.9, 1.0]]), "positive semi-definite"),
     ],
 )
@@ -243,7 +246,9 @@ def test_fit_from_data_can_build_an_empirical_spec():
 
 def test_fit_from_data_refuses_an_unknown_dist_type():
     with pytest.raises(ValueError, match="Unknown dist_type"):
-        InputManager().fit_from_data(pd.DataFrame({"v": [1.0]}), ["v"], dist_type="bogus")
+        InputManager().fit_from_data(
+            pd.DataFrame({"v": [1.0]}), ["v"], dist_type="bogus"
+        )
 
 
 # ── ModelFunction ─────────────────────────────────────────────────────────
@@ -258,7 +263,9 @@ def test_row_wise_model_returning_a_scalar():
 def test_row_wise_model_returning_a_dict_becomes_a_frame():
     """Documented: several outcomes per row produce a multi-column frame."""
     draws = pd.DataFrame({"a": [1.0, 2.0]})
-    out = ModelFunction(lambda row: {"double": row["a"] * 2, "half": row["a"] / 2}).run(draws)
+    out = ModelFunction(lambda row: {"double": row["a"] * 2, "half": row["a"] / 2}).run(
+        draws
+    )
     assert isinstance(out, pd.DataFrame)
     assert list(out.columns) == ["double", "half"]
 
@@ -276,7 +283,9 @@ def test_vectorized_model_receives_the_whole_frame():
 
 def test_vectorized_model_may_return_a_frame_unchanged():
     frame = pd.DataFrame({"x": [1.0, 2.0]})
-    out = ModelFunction(lambda df: frame, vectorized=True).run(pd.DataFrame({"a": [1.0, 2.0]}))
+    out = ModelFunction(lambda df: frame, vectorized=True).run(
+        pd.DataFrame({"a": [1.0, 2.0]})
+    )
     assert isinstance(out, pd.DataFrame)
 
 
@@ -302,7 +311,9 @@ def test_a_tighter_confidence_level_gives_a_narrower_interval():
     outcomes = np.random.default_rng(6).normal(0, 1, size=4000)
     wide = SimulationResult(outcomes=outcomes).summarize(confidence=0.99)
     narrow = SimulationResult(outcomes=outcomes).summarize(confidence=0.80)
-    assert (narrow["ci_upper"] - narrow["ci_lower"]) < (wide["ci_upper"] - wide["ci_lower"])
+    assert (narrow["ci_upper"] - narrow["ci_lower"]) < (
+        wide["ci_upper"] - wide["ci_lower"]
+    )
 
 
 def test_to_dataframe_without_draws_returns_just_the_outcome():
@@ -332,7 +343,9 @@ def _engine(n=500, seed=1):
         DistributionSpec("a", "normal", VALID_PARAMS["normal"]),
         DistributionSpec("b", "uniform", VALID_PARAMS["uniform"]),
     )
-    return MonteCarloEngine(mgr, ModelFunction(lambda row: row["a"] + row["b"]), n, seed)
+    return MonteCarloEngine(
+        mgr, ModelFunction(lambda row: row["a"] + row["b"]), n, seed
+    )
 
 
 def test_run_does_not_summarize_but_run_on_simulation_does():
@@ -369,11 +382,13 @@ def test_a_baseline_value_exists_for_every_distribution_type(dist_type):
     engine = MonteCarloEngine(mgr, ModelFunction(lambda row: row["x"]), 10, 0)
     row = SensitivityAnalyzer(engine)._get_baseline_row()
     assert np.isfinite(row["x"])
-    assert row.dtype == float          # the int64 bug fixed 2026-08-28
+    assert row.dtype == float  # the int64 bug fixed 2026-08-28
 
 
 def test_baseline_for_empirical_uses_the_median():
-    mgr = _mgr(DistributionSpec("x", "empirical", empirical_data=np.array([1.0, 5.0, 100.0])))
+    mgr = _mgr(
+        DistributionSpec("x", "empirical", empirical_data=np.array([1.0, 5.0, 100.0]))
+    )
     engine = MonteCarloEngine(mgr, ModelFunction(lambda row: row["x"]), 10, 0)
     assert SensitivityAnalyzer(engine)._get_baseline_row()["x"] == 5.0
 
@@ -397,7 +412,9 @@ def test_one_at_a_time_refuses_an_unregistered_variable():
 
 def test_one_at_a_time_handles_a_dict_returning_model():
     mgr = _mgr(DistributionSpec("a", "normal", VALID_PARAMS["normal"]))
-    engine = MonteCarloEngine(mgr, ModelFunction(lambda row: {"out": row["a"] * 2}), 10, 0)
+    engine = MonteCarloEngine(
+        mgr, ModelFunction(lambda row: {"out": row["a"] * 2}), 10, 0
+    )
     assert len(SensitivityAnalyzer(engine).one_at_a_time("a", n_steps=4)) == 4
 
 
@@ -406,7 +423,9 @@ def test_tornado_ranks_the_variable_with_the_larger_effect_first():
         DistributionSpec("small", "normal", {"mean": 0.0, "std": 0.1}),
         DistributionSpec("big", "normal", {"mean": 0.0, "std": 10.0}),
     )
-    engine = MonteCarloEngine(mgr, ModelFunction(lambda row: row["small"] + row["big"]), 10, 0)
+    engine = MonteCarloEngine(
+        mgr, ModelFunction(lambda row: row["small"] + row["big"]), 10, 0
+    )
     out = SensitivityAnalyzer(engine).tornado()
     assert out.iloc[0]["variable"] == "big"
     assert out["swing"].is_monotonic_decreasing
@@ -418,7 +437,10 @@ def test_sobol_attributes_variance_to_the_variable_that_drives_it():
         DistributionSpec("noise", "normal", {"mean": 0.0, "std": 0.01}),
     )
     engine = MonteCarloEngine(
-        mgr, ModelFunction(lambda df: df["driver"] + df["noise"], vectorized=True), 400, 3
+        mgr,
+        ModelFunction(lambda df: df["driver"] + df["noise"], vectorized=True),
+        400,
+        3,
     )
     out = SensitivityAnalyzer(engine).sobol_indices(n_samples=400, seed=3)
     assert out.iloc[0]["variable"] == "driver"
@@ -428,7 +450,9 @@ def test_sobol_attributes_variance_to_the_variable_that_drives_it():
 def test_sobol_returns_zero_indices_for_a_constant_model():
     """Guards the zero-variance branch, which would otherwise divide by ~0."""
     mgr = _mgr(DistributionSpec("a", "normal", VALID_PARAMS["normal"]))
-    engine = MonteCarloEngine(mgr, ModelFunction(lambda df: df["a"] * 0.0, vectorized=True), 200, 1)
+    engine = MonteCarloEngine(
+        mgr, ModelFunction(lambda df: df["a"] * 0.0, vectorized=True), 200, 1
+    )
     out = SensitivityAnalyzer(engine).sobol_indices(n_samples=200, seed=1)
     assert out["S1"].abs().max() == 0.0
 
@@ -438,7 +462,9 @@ def test_sobol_returns_zero_indices_for_a_constant_model():
 
 def _comparator(scenarios):
     mgr = _mgr(DistributionSpec("price", "normal", {"mean": 10.0, "std": 1.0}))
-    return ScenarioComparator(mgr, ModelFunction(lambda row: row["price"]), scenarios, 300, 7)
+    return ScenarioComparator(
+        mgr, ModelFunction(lambda row: row["price"]), scenarios, 300, 7
+    )
 
 
 def test_scenarios_run_alongside_a_baseline():
@@ -450,7 +476,11 @@ def test_scenarios_run_alongside_a_baseline():
 def test_an_override_does_not_mutate_the_base_inputs():
     mgr = _mgr(DistributionSpec("price", "normal", {"mean": 10.0, "std": 1.0}))
     comparator = ScenarioComparator(
-        mgr, ModelFunction(lambda row: row["price"]), [Scenario("up", {"price": {"mean": 99.0}})], 100, 1
+        mgr,
+        ModelFunction(lambda row: row["price"]),
+        [Scenario("up", {"price": {"mean": 99.0}})],
+        100,
+        1,
     )
     comparator.run_all()
     assert mgr.specs["price"].params["mean"] == 10.0
@@ -459,7 +489,9 @@ def test_an_override_does_not_mutate_the_base_inputs():
 def test_an_override_merges_rather_than_replacing_params():
     """Documented on Scenario: change a mean without restating the std."""
     mgr = _mgr(DistributionSpec("price", "normal", {"mean": 10.0, "std": 3.0}))
-    comparator = ScenarioComparator(mgr, ModelFunction(lambda row: row["price"]), [], 10, 1)
+    comparator = ScenarioComparator(
+        mgr, ModelFunction(lambda row: row["price"]), [], 10, 1
+    )
     modified = comparator._apply_overrides(Scenario("up", {"price": {"mean": 20.0}}))
     assert modified.specs["price"].params == {"mean": 20.0, "std": 3.0}
 
@@ -483,7 +515,7 @@ def test_running_statistics_converge_on_the_true_mean():
     stats_df = ConvergenceDiagnostics.running_statistics(outcomes)
     assert len(stats_df) == 4000
     assert stats_df["cumulative_mean"].iloc[-1] == pytest.approx(20, abs=0.5)
-    assert stats_df["cumulative_std"].iloc[0] == 0.0      # one sample, no spread
+    assert stats_df["cumulative_std"].iloc[0] == 0.0  # one sample, no spread
 
 
 def test_a_stable_series_reads_as_converged():
@@ -519,7 +551,9 @@ def test_a_noisier_series_needs_more_iterations():
 def _spec(n=400):
     rng = np.random.default_rng(21)
     x = rng.normal(10, 2, n)
-    data = pd.DataFrame({"x": x, "c": rng.normal(5, 1, n), "y": x * 3 + rng.normal(0, 1, n)})
+    data = pd.DataFrame(
+        {"x": x, "c": rng.normal(5, 1, n), "y": x * 3 + rng.normal(0, 1, n)}
+    )
     return ModelSpec(
         X=data[["x", "c"]],
         y=data["y"],
@@ -533,7 +567,9 @@ def _spec(n=400):
 
 
 def test_from_spec_fits_the_independents_and_controls():
-    sim = Simulation.from_spec(_spec(), model=lambda row: row["x"] + row["c"], n_iterations=200)
+    sim = Simulation.from_spec(
+        _spec(), model=lambda row: row["x"] + row["c"], n_iterations=200
+    )
     assert set(sim.input_manager.variable_names) == {"x", "c"}
     assert sim.run().mean is not None
 
@@ -571,7 +607,9 @@ def test_from_spec_can_resample_the_dependent_instead_of_modelling_it():
 
 def test_from_spec_refuses_a_model_together_with_include_dependent():
     with pytest.raises(ValueError, match="Cannot use both"):
-        Simulation.from_spec(_spec(), model=lambda row: row["x"], include_dependent=True)
+        Simulation.from_spec(
+            _spec(), model=lambda row: row["x"], include_dependent=True
+        )
 
 
 def test_from_spec_requires_a_model_when_not_including_the_dependent():
@@ -582,8 +620,14 @@ def test_from_spec_requires_a_model_when_not_including_the_dependent():
 def test_from_spec_refuses_include_dependent_with_no_dependent_set():
     spec = _spec()
     bare = ModelSpec(
-        X=spec.X, y=None, independents=spec.independents, controls=spec.controls,
-        dependent=None, source_label="t", n=spec.n, data=spec.data,
+        X=spec.X,
+        y=None,
+        independents=spec.independents,
+        controls=spec.controls,
+        dependent=None,
+        source_label="t",
+        n=spec.n,
+        data=spec.data,
     )
     with pytest.raises(ValueError, match="no dependent variable"):
         Simulation.from_spec(bare, include_dependent=True)

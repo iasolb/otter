@@ -65,9 +65,9 @@ def filter_frame(frame: pd.DataFrame, where: str) -> pd.DataFrame:
     """
     duckdb = _duckdb()
     plain = [c for c in frame.columns if str(frame[c].dtype) != "geometry"]
-    probe = pd.DataFrame(
-        {c: frame[c].to_numpy() for c in plain}
-    ).assign(**{_POS: np.arange(len(frame))})
+    probe = pd.DataFrame({c: frame[c].to_numpy() for c in plain}).assign(
+        **{_POS: np.arange(len(frame))}
+    )
     con = duckdb.connect()
     try:
         con.register("otter_pool_source", probe)
