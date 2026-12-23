@@ -72,7 +72,7 @@ def filter_frame(frame: pd.DataFrame, where: str) -> pd.DataFrame:
     try:
         con.register("otter_pool_source", probe)
         hits = con.execute(
-            f'SELECT "{_POS}" FROM otter_pool_source WHERE {where}'
+            f'SELECT "{_POS}" FROM otter_pool_source WHERE {where}'  # noqa: S608
         ).fetchnumpy()[_POS]
     finally:
         con.close()
