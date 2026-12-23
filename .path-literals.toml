@@ -1,0 +1,5 @@
+# Hard-coded home-folder paths fail this repo's lint (dev-kit
+# tools/path-literals.py). Declare a legitimate one below, with its
+# reason; logs and data files that record paths go under [skip].
+[skip]
+paths = []
